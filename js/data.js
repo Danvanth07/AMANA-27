@@ -14,6 +14,19 @@ window.AMANA_DATA = {
     startedIn: '12th Standard'
   },
 
+  introVideos: {
+    beforeLock: {
+      enabled: true,
+      src: 'video/2.mp4',
+      skipLabel: 'Continue to Lock Screen →'
+    },
+    afterLock: {
+      enabled: true,
+      src: 'video/1.mp4',
+      skipLabel: 'Enter Birthday World →'
+    }
+  },
+
   lockScreen: {
     enabled: true,
     code: '271205',
@@ -798,7 +811,8 @@ window.AMANA_DATA = {
       'Perusaaa ethuvum letter laaam ethirpaaakaatha 😊'
     ],
     signoff: 'Always cheering for you, Your Bestestt-esttt-esttt-esttt Friend (DANVANTH)',
-    signoffPrefix: 'Always cheering for you, Your Bestestt-esttt-esttt-esttt Friend (',
+    signoffLead: 'Always cheering for you,',
+    signoffPrefix: 'Your Bestestt-esttt-esttt-esttt Friend (',
     signoffName: 'DANVANTH',
     signoffSuffix: ')'
   },
@@ -1037,7 +1051,7 @@ window.AMANA_DATA = {
   finalReveal: {
     title: 'Once again Happiesttt Birthday, Amana !!',
     message:
-      'Happy Birthday, Amana! Five years of friendship, countless memories and many more chapters waiting to be written. May your year be filled with happiness, courage, new adventures and little moments that make you smile. Keep shining — just like the lanterns in this little world made for you.',
+      'Happy Birthday, Amana! Five years of friendship, countless memories and many more chapters waiting to be written. May your year be filled with happiness, courage, new adventures and little moments that make you smile. Keep shining, just like the lanterns in this little world made for you.',
     replayLabel: 'Replay our journey'
   },
 

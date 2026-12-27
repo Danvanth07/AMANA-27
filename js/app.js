@@ -19,9 +19,35 @@
       const currentStep = ref(0);
       const menuOpen = ref(false);
 
-      // Entry Lock Screen (Laapataa Ladies theme • 6-digit passcode)
-      // Set lockScreen.enabled = true in js/data.js to re-enable it.
-      const isUnlocked = ref(!(data.lockScreen && data.lockScreen.enabled));
+      // Entry Flow:
+      // 1) 'intro-video' (video/2.mp4) -> before lock screen
+      // 2) 'lock'        (271205 Laapataa/sunset lock screen)
+      // 3) 'unlock-video'(video/1.mp4) -> after lock screen
+      // 4) 'app'         (Chapter 01..12 + continuous 2-song playlist)
+      const hasBeforeVideo = Boolean(
+        data.introVideos && data.introVideos.beforeLock && data.introVideos.beforeLock.enabled && data.introVideos.beforeLock.src
+      );
+      const hasLockScreen = Boolean(data.lockScreen && data.lockScreen.enabled);
+      const hasAfterVideo = Boolean(
+        data.introVideos && data.introVideos.afterLock && data.introVideos.afterLock.enabled && data.introVideos.afterLock.src
+      );
+
+      const initialStage = hasBeforeVideo
+        ? 'intro-video'
+        : hasLockScreen
+        ? 'lock'
+        : hasAfterVideo
+        ? 'unlock-video'
+        : 'app';
+      const entryStage = ref(initialStage);
+      const isUnlocked = computed(() => entryStage.value === 'app');
+
+      // Intro / Post-Unlock Video Player State
+      const beforeVideoRef = ref(null);
+      const afterVideoRef = ref(null);
+      const videoMuted = ref(false);
+      const videoPlaying = ref(false);
+      const videoBlocked = ref(false);
       const pinInput = ref('');
       const pinError = ref('');
       const pinShaking = ref(false);
@@ -410,8 +436,118 @@
         pinError.value = '';
       }
 
+      function startBackgroundMusic() {
+        audioEngine.play(true).then((started) => {
+          if (!started && !audioEngine.userPaused && !unlockBound) {
+            unlockBound = true;
+            window.addEventListener('pointerdown', handleFirstInteraction, true);
+            window.addEventListener('keydown', handleFirstInteraction, true);
+          }
+        });
+      }
+
+      function getActiveVideoEl() {
+        if (entryStage.value === 'intro-video') return beforeVideoRef.value;
+        if (entryStage.value === 'unlock-video') return afterVideoRef.value;
+        return null;
+      }
+
+      function attemptVideoPlay(el, preferSound) {
+        if (!el) return;
+        videoBlocked.value = false;
+        el.playsInline = true;
+        el.muted = !preferSound;
+        videoMuted.value = el.muted;
+        const p = el.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            videoPlaying.value = true;
+            videoBlocked.value = false;
+          }).catch(() => {
+            if (preferSound) {
+              // Fallback to muted autoplay so the video starts cleanly on frame 1
+              el.muted = true;
+              videoMuted.value = true;
+              el.play()
+                .then(() => {
+                  videoPlaying.value = true;
+                  videoBlocked.value = false;
+                })
+                .catch(() => {
+                  videoPlaying.value = false;
+                  videoBlocked.value = true;
+                });
+            } else {
+              videoPlaying.value = false;
+              videoBlocked.value = true;
+            }
+          });
+        }
+      }
+
+      function toggleVideoSound() {
+        const el = getActiveVideoEl();
+        if (!el) return;
+        el.muted = !el.muted;
+        videoMuted.value = el.muted;
+        if (el.paused) {
+          el.play()
+            .then(() => {
+              videoPlaying.value = true;
+              videoBlocked.value = false;
+            })
+            .catch(() => {});
+        }
+      }
+
+      function toggleVideoPlayback() {
+        const el = getActiveVideoEl();
+        if (!el) return;
+        if (el.paused) {
+          el.play()
+            .then(() => {
+              videoPlaying.value = true;
+              videoBlocked.value = false;
+            })
+            .catch(() => {});
+        } else {
+          el.pause();
+          videoPlaying.value = false;
+        }
+      }
+
+      function finishBeforeVideo() {
+        if (beforeVideoRef.value) {
+          beforeVideoRef.value.pause();
+        }
+        videoPlaying.value = false;
+        videoBlocked.value = false;
+        if (hasLockScreen) {
+          entryStage.value = 'lock';
+        } else if (hasAfterVideo) {
+          entryStage.value = 'unlock-video';
+          window.setTimeout(() => attemptVideoPlay(afterVideoRef.value, true), 40);
+        } else {
+          entryStage.value = 'app';
+          startBackgroundMusic();
+        }
+        window.scrollTo(0, 0);
+      }
+
+      function finishAfterVideo() {
+        if (afterVideoRef.value) {
+          afterVideoRef.value.pause();
+        }
+        videoPlaying.value = false;
+        videoBlocked.value = false;
+        entryStage.value = 'app';
+        window.scrollTo(0, 0);
+        detachUnlockListeners();
+        audioEngine.play(false);
+      }
+
       function pressPinDigit(digit) {
-        if (isUnlocked.value || pinUnlocking.value) return;
+        if (entryStage.value !== 'lock' || pinUnlocking.value) return;
         const targetCode = (data.lockScreen && data.lockScreen.code) || '271205';
         if (pinInput.value.length >= targetCode.length) return;
         pinInput.value += String(digit);
@@ -421,11 +557,16 @@
           if (pinInput.value === targetCode) {
             pinUnlocking.value = true;
             detachUnlockListeners();
-            audioEngine.play(false);
             window.setTimeout(() => {
-              isUnlocked.value = true;
               pinUnlocking.value = false;
               pinInput.value = '';
+              if (hasAfterVideo) {
+                entryStage.value = 'unlock-video';
+                window.setTimeout(() => attemptVideoPlay(afterVideoRef.value, true), 40);
+              } else {
+                entryStage.value = 'app';
+                audioEngine.play(false);
+              }
               window.scrollTo(0, 0);
             }, 340);
           } else {
@@ -441,7 +582,7 @@
       }
 
       function handleKeydown(e) {
-        if (!isUnlocked.value) {
+        if (entryStage.value === 'lock') {
           if (e.key >= '0' && e.key <= '9') {
             pressPinDigit(e.key);
           } else if (e.key === 'Backspace') {
@@ -450,6 +591,14 @@
           } else if (e.key === 'Escape') {
             clearPin();
           }
+          return;
+        }
+        if (entryStage.value === 'intro-video') {
+          if (e.key === 'Escape') finishBeforeVideo();
+          return;
+        }
+        if (entryStage.value === 'unlock-video') {
+          if (e.key === 'Escape') finishAfterVideo();
           return;
         }
         if (e.key === 'Escape') {
@@ -464,16 +613,12 @@
 
       onMounted(() => {
         window.addEventListener('keydown', handleKeydown);
-        // Only bind early autoplay unlock after the lock screen opens;
-        // entering the passcode itself unlocks and starts the playlist immediately.
-        if (isUnlocked.value) {
-          audioEngine.play(true).then((started) => {
-            if (!started && !audioEngine.userPaused && !unlockBound) {
-              unlockBound = true;
-              window.addEventListener('pointerdown', handleFirstInteraction, true);
-              window.addEventListener('keydown', handleFirstInteraction, true);
-            }
-          });
+        if (entryStage.value === 'intro-video') {
+          window.setTimeout(() => attemptVideoPlay(beforeVideoRef.value, true), 60);
+        } else if (entryStage.value === 'unlock-video') {
+          window.setTimeout(() => attemptVideoPlay(afterVideoRef.value, true), 60);
+        } else if (entryStage.value === 'app') {
+          startBackgroundMusic();
         }
       });
 
@@ -485,7 +630,17 @@
 
       return {
         data,
+        entryStage,
         isUnlocked,
+        beforeVideoRef,
+        afterVideoRef,
+        videoMuted,
+        videoPlaying,
+        videoBlocked,
+        toggleVideoSound,
+        toggleVideoPlayback,
+        finishBeforeVideo,
+        finishAfterVideo,
         pinInput,
         pinError,
         pinShaking,
@@ -543,7 +698,70 @@
     },
 
     template: `
-      <div v-if="!isUnlocked" class="lock-screen" role="dialog" aria-modal="true" aria-labelledby="lock-title">
+      <!-- Stage 1: Intro Video (video/2.mp4) — plays BEFORE the lock screen -->
+      <div
+        v-if="entryStage === 'intro-video'"
+        class="video-stage-screen"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Intro birthday video"
+      >
+        <div class="video-stage-shell">
+          <video
+            ref="beforeVideoRef"
+            class="video-stage-player"
+            :src="data.introVideos.beforeLock.src"
+            playsinline
+            webkit-playsinline
+            autoplay
+            preload="auto"
+            @play="videoPlaying = true; videoBlocked = false"
+            @pause="videoPlaying = false"
+            @ended="finishBeforeVideo"
+            @click="toggleVideoPlayback"
+          ></video>
+
+          <button
+            v-if="videoBlocked"
+            type="button"
+            class="video-play-overlay"
+            @click="toggleVideoPlayback"
+            aria-label="Play video"
+          >
+            ▶ Play Video
+          </button>
+        </div>
+
+        <div class="video-stage-controls">
+          <button
+            type="button"
+            class="video-ctrl-btn"
+            @click="toggleVideoPlayback"
+            :aria-label="videoPlaying ? 'Pause video' : 'Play video'"
+          >
+            {{ videoPlaying ? '⏸ Pause' : '▶ Play' }}
+          </button>
+          <button
+            type="button"
+            class="video-ctrl-btn"
+            :class="{ 'is-highlight': videoMuted }"
+            @click="toggleVideoSound"
+            :aria-label="videoMuted ? 'Unmute video' : 'Mute video'"
+          >
+            {{ videoMuted ? '🔊 Tap for Sound' : '🔇 Mute' }}
+          </button>
+          <button
+            type="button"
+            class="btn-gold video-skip-btn"
+            @click="finishBeforeVideo"
+          >
+            {{ data.introVideos.beforeLock.skipLabel }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Stage 2: Secret Passcode Lock Screen -->
+      <div v-else-if="entryStage === 'lock'" class="lock-screen" role="dialog" aria-modal="true" aria-labelledby="lock-title">
         <!-- Decorative Laapataa Ladies marigold garland corner accents -->
         <svg class="lock-garland lock-garland-tl" viewBox="0 0 220 140" fill="none" aria-hidden="true">
           <path d="M-10 24 Q70 96 190 -8" stroke="#F4B429" stroke-width="2.5" stroke-dasharray="4 4" opacity="0.7" />
@@ -686,6 +904,69 @@
         </div>
       </div>
 
+      <!-- Stage 3: Post-Unlock Video (video/1.mp4) — plays AFTER unlocking the lock screen -->
+      <div
+        v-else-if="entryStage === 'unlock-video'"
+        class="video-stage-screen"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Welcome birthday video"
+      >
+        <div class="video-stage-shell">
+          <video
+            ref="afterVideoRef"
+            class="video-stage-player"
+            :src="data.introVideos.afterLock.src"
+            playsinline
+            webkit-playsinline
+            autoplay
+            preload="auto"
+            @play="videoPlaying = true; videoBlocked = false"
+            @pause="videoPlaying = false"
+            @ended="finishAfterVideo"
+            @click="toggleVideoPlayback"
+          ></video>
+
+          <button
+            v-if="videoBlocked"
+            type="button"
+            class="video-play-overlay"
+            @click="toggleVideoPlayback"
+            aria-label="Play video"
+          >
+            ▶ Play Video
+          </button>
+        </div>
+
+        <div class="video-stage-controls">
+          <button
+            type="button"
+            class="video-ctrl-btn"
+            @click="toggleVideoPlayback"
+            :aria-label="videoPlaying ? 'Pause video' : 'Play video'"
+          >
+            {{ videoPlaying ? '⏸ Pause' : '▶ Play' }}
+          </button>
+          <button
+            type="button"
+            class="video-ctrl-btn"
+            :class="{ 'is-highlight': videoMuted }"
+            @click="toggleVideoSound"
+            :aria-label="videoMuted ? 'Unmute video' : 'Mute video'"
+          >
+            {{ videoMuted ? '🔊 Tap for Sound' : '🔇 Mute' }}
+          </button>
+          <button
+            type="button"
+            class="btn-gold video-skip-btn"
+            @click="finishAfterVideo"
+          >
+            {{ data.introVideos.afterLock.skipLabel }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Stage 4: Main Birthday Experience (Chapters 01–12) -->
       <div v-else class="app-shell">
         <LanternSkyBackdrop />
 
@@ -1072,7 +1353,8 @@
                     </div>
                     <p class="letter-signoff">
                       <template v-if="data.letter.signoffName">
-                        {{ data.letter.signoffPrefix }}<span class="letter-signoff-name">{{ data.letter.signoffName }}</span>{{ data.letter.signoffSuffix }}
+                        <span v-if="data.letter.signoffLead" class="letter-signoff-lead">{{ data.letter.signoffLead }}</span>
+                        <span class="letter-signoff-line">{{ data.letter.signoffPrefix }}<span class="letter-signoff-name">{{ data.letter.signoffName }}</span>{{ data.letter.signoffSuffix }}</span>
                       </template>
                       <template v-else>{{ data.letter.signoff }}</template>
                     </p>

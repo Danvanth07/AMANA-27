@@ -265,6 +265,123 @@ textarea {
 }
 
 /* ==========================================================================
+   00A — Intro & Post-Unlock Fullscreen Video Stages
+   ========================================================================== */
+.video-stage-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: radial-gradient(circle at 50% 35%, #1F193F 0%, #090816 68%, #04030B 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding:
+    max(14px, env(safe-area-inset-top))
+    max(14px, env(safe-area-inset-right))
+    max(18px, env(safe-area-inset-bottom))
+    max(14px, env(safe-area-inset-left));
+  overflow: hidden;
+}
+
+.video-stage-shell {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  max-width: 960px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.video-stage-player {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 18px;
+  background: #000;
+  border: 1.5px solid rgba(214, 168, 79, 0.38);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.72), 0 0 36px rgba(214, 168, 79, 0.14);
+  cursor: pointer;
+}
+
+.video-play-overlay {
+  position: absolute;
+  inset: auto;
+  padding: 14px 28px;
+  border-radius: 999px;
+  border: 2px solid rgba(244, 206, 122, 0.85);
+  background: rgba(23, 21, 47, 0.88);
+  color: #FFF9EF;
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+.video-stage-controls {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.video-ctrl-btn {
+  min-height: 42px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(238, 232, 250, 0.3);
+  background: rgba(35, 29, 71, 0.82);
+  color: var(--cream);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.video-ctrl-btn.is-highlight {
+  border-color: var(--gold-bright);
+  background: rgba(214, 168, 79, 0.24);
+  color: var(--gold-bright);
+}
+
+.video-skip-btn {
+  min-height: 42px;
+  padding: 9px 20px;
+  font-size: 0.9rem;
+}
+
+@media (max-width: 480px) {
+  .video-stage-screen {
+    gap: 10px;
+    padding:
+      max(10px, env(safe-area-inset-top))
+      max(10px, env(safe-area-inset-right))
+      max(14px, env(safe-area-inset-bottom))
+      max(10px, env(safe-area-inset-left));
+  }
+
+  .video-stage-player {
+    border-radius: 14px;
+  }
+
+  .video-ctrl-btn,
+  .video-skip-btn {
+    min-height: 38px;
+    padding: 7px 14px;
+    font-size: 0.82rem;
+  }
+}
+
+/* ==========================================================================
    00 — Laapataa Ladies Secret Lock Screen (First View)
    ========================================================================== */
 .lock-screen {
@@ -2219,7 +2336,7 @@ textarea {
 
 .letter-paper {
   width: 100%;
-  max-width: 600px;
+  max-width: 650px;
   min-height: 520px;
   margin: 0 auto;
   display: flex;
@@ -2242,7 +2359,7 @@ textarea {
 @media (min-width: 640px) {
   .letter-paper {
     min-height: 580px;
-    padding: 98px 72px 118px;
+    padding: 98px 60px 118px;
   }
 }
 
@@ -2274,11 +2391,22 @@ textarea {
   text-shadow: 0 1px 4px rgba(255, 248, 232, 0.65);
 }
 
+.letter-signoff-lead {
+  display: block;
+  margin-bottom: 2px;
+}
+
+.letter-signoff-line {
+  display: inline-block;
+  white-space: nowrap;
+  font-size: clamp(0.95rem, 3.35vw, 1.56rem);
+}
+
 .letter-signoff-name {
   font-family: 'Cinzel Decorative', var(--font-display), Georgia, serif;
   font-weight: 700;
-  font-size: 1.18rem;
-  letter-spacing: 0.08em;
+  font-size: clamp(0.72rem, 2.35vw, 1.08rem);
+  letter-spacing: 0.06em;
   color: #6B2A0C;
   display: inline-block;
   margin: 0 2px;
@@ -3019,7 +3147,7 @@ textarea {
 
   .letter-paper {
     min-height: 430px;
-    padding: 68px 26px 84px;
+    padding: 68px 20px 84px;
   }
 
   .letter-salutation {
@@ -3031,11 +3159,16 @@ textarea {
   }
 
   .letter-signoff {
-    font-size: 1.42rem;
+    font-size: 1.38rem;
+  }
+
+  .letter-signoff-line {
+    font-size: 0.96rem;
   }
 
   .letter-signoff-name {
-    font-size: 1rem;
+    font-size: 0.64rem;
+    letter-spacing: 0.03em;
   }
 
   .fav-card {
