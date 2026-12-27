@@ -33,7 +33,7 @@ window.AMANA_DATA = {
     kicker: 'something special is waiting',
     title: 'Enter the secret code',
     hint: '',
-    wrongHint: 'Wrong code — try your special day (DDMMYY)',
+    wrongHint: '',
     polaroidSrc: 'assets/illustrations/amana-lock-polaroid.jpg',
     polaroidCaption: 'Amana ❤️',
     polaroidAlt: 'Pastel illustration of a girl looking up at a glowing origami crane beneath red blossoms'

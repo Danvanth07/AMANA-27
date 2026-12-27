@@ -572,7 +572,7 @@
           } else {
             pinShaking.value = true;
             pinError.value =
-              (data.lockScreen && data.lockScreen.wrongHint) || 'Wrong code — try again';
+              (data.lockScreen && data.lockScreen.wrongHint) || '';
             window.setTimeout(() => {
               pinShaking.value = false;
               pinInput.value = '';
